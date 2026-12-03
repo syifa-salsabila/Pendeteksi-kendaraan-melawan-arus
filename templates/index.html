@@ -1,0 +1,292 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Deteksi Pelanggaran Lawan Arah</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+</head>
+<body id="appBody"
+      data-video-aktif="{{ 'true' if video_aktif else 'false' }}"
+      class="bg-slate-950 text-slate-100 min-h-screen font-sans antialiased selection:bg-blue-500 selection:text-white">
+
+    <!-- Top Navigation -->
+    <nav class="border-b border-slate-800/80 bg-slate-900/70 backdrop-blur-md sticky top-0 z-20">
+        <div class="max-w-7xl mx-auto px-6 py-4 flex items-center justify-between">
+            <div class="flex items-center gap-3">
+                <div class="w-9 h-9 rounded-xl bg-gradient-to-br from-blue-500 to-indigo-600 flex items-center justify-center shadow-lg shadow-blue-500/20">
+                    <svg class="w-5 h-5 text-white" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M15 10l4.553-2.276A1 1 0 0121 8.618v6.764a1 1 0 01-1.447.894L15 14M5 18h8a2 2 0 002-2V8a2 2 0 00-2-2H5a2 2 0 00-2 2v8a2 2 0 002 2z" />
+                    </svg>
+                </div>
+                <div>
+                    <h1 class="text-base sm:text-lg font-bold tracking-tight text-white">DETEKSI <span class="text-blue-400">LALU-LINTAS</span></h1>
+                    <p class="text-[11px] text-slate-400">YOLOv8 + ByteTrack Counter-Flow Detection</p>
+                </div>
+            </div>
+
+            {% if video_aktif %}
+            <a href="/" class="inline-flex items-center gap-2 bg-slate-800 hover:bg-slate-700 border border-slate-700 text-xs sm:text-sm font-medium text-slate-200 px-4 py-2 rounded-xl transition">
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4" />
+                </svg>
+                Upload Video Baru
+            </a>
+            {% endif %}
+        </div>
+    </nav>
+
+    <main class="max-w-7xl mx-auto px-6 py-8">
+
+        {% if not video_aktif %}
+        <!-- TAMPILAN AWAL: DRAG & DROP UPLOAD AREA -->
+        <div class="max-w-2xl mx-auto mt-8">
+            <div class="text-center mb-8">
+                <span class="inline-block px-3 py-1 rounded-full text-xs font-medium bg-blue-500/10 text-blue-400 border border-blue-500/20 mb-3">
+                    Pengolahan Citra Digital
+                </span>
+                <h2 class="text-2xl sm:text-3xl font-bold text-white">Analisis Pelanggaran Arus Lalu Lintas</h2>
+                <p class="text-sm text-slate-400 mt-2">
+                    Unggah rekaman video CCTV atau drone jalan raya untuk mendeteksi kendaraan yang melaju melawan arah secara otomatis.
+                </p>
+            </div>
+
+            <form id="uploadForm" action="/" method="POST" enctype="multipart/form-data"
+                  class="bg-slate-900 border border-slate-800 rounded-2xl p-6 sm:p-8 shadow-2xl">
+
+                <label id="dropZone" for="fileInput"
+                       class="flex flex-col items-center justify-center border-2 border-dashed border-slate-700 hover:border-blue-500 bg-slate-950/60 hover:bg-slate-900/80 rounded-xl p-10 cursor-pointer transition group">
+                    <div class="w-14 h-14 rounded-full bg-slate-800 group-hover:bg-blue-500/10 flex items-center justify-center mb-4 transition">
+                        <svg class="w-7 h-7 text-slate-400 group-hover:text-blue-400 transition" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M7 16a4 4 0 01-.88-7.903A5 5 0 1115.9 6L16 6a5 5 0 011 9.9M15 13l-3-3m0 0l-3 3m3-3v12" />
+                        </svg>
+                    </div>
+                    <p class="text-sm font-medium text-slate-200 group-hover:text-white">
+                        Klik untuk memilih video atau seret file ke sini
+                    </p>
+                    <p class="text-xs text-slate-500 mt-1">Mendukung format MP4, AVI, MOV, MKV</p>
+
+                    <div id="fileInfo" class="hidden mt-4 px-4 py-2 rounded-lg bg-blue-500/10 border border-blue-500/30 text-xs text-blue-300 font-mono"></div>
+                    <p id="fileError" class="hidden mt-3 text-xs text-red-400"></p>
+                </label>
+
+                <input id="fileInput" type="file" name="file_video" accept=".mp4,.avi,.mov,.mkv,video/*" required class="hidden">
+
+                <button id="submitBtn" type="submit"
+                        class="mt-6 w-full bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-500 hover:to-indigo-500 disabled:opacity-60 text-white font-semibold py-3.5 px-6 rounded-xl shadow-lg shadow-blue-600/20 transition flex items-center justify-center gap-2">
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M14.752 11.168l-3.197-2.132A1 1 0 0010 9.87v4.263a1 1 0 001.555.832l3.197-2.132a1 1 0 000-1.664z" />
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+                    </svg>
+                    <span id="btnText">Mulai Deteksi Video</span>
+                </button>
+            </form>
+        </div>
+
+        {% else %}
+        <!-- TAMPILAN WORKSPACE DETEKSI REAL-TIME -->
+        <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+
+            <!-- Kolom Kiri (2/3): Video Stream Player -->
+            <div class="lg:col-span-2 bg-slate-900 border border-slate-800 rounded-2xl overflow-hidden shadow-xl flex flex-col">
+                <div class="px-5 py-3.5 border-b border-slate-800 flex flex-wrap items-center justify-between gap-2 bg-slate-900/90">
+                    <div class="flex items-center gap-2.5">
+                        <span id="statusDot" class="w-2.5 h-2.5 rounded-full bg-emerald-400 animate-pulse"></span>
+                        <span id="statusLabel" class="text-xs font-semibold uppercase tracking-wider text-emerald-400">Live Processing</span>
+                    </div>
+                    <span class="text-xs font-mono text-slate-400 truncate max-w-xs">{{ video_aktif }}</span>
+                </div>
+
+                <div class="bg-black flex-1 flex items-center justify-center min-h-[380px]">
+                    <img id="streamImg"
+                         src="{{ url_for('stream_video', filename=video_aktif) }}"
+                         alt="Sedang memproses video..."
+                         class="w-full max-h-[560px] object-contain">
+                </div>
+
+                <div class="px-5 py-3 bg-slate-950/60 border-t border-slate-800 flex flex-wrap items-center justify-between gap-3 text-xs text-slate-400">
+                    <div class="flex items-center gap-5">
+                        <span class="flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-sm bg-emerald-500"></span> Arus Normal</span>
+                        <span class="flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-sm bg-red-500"></span> Lawan Arah</span>
+                    </div>
+                    <div id="downloadArea" class="hidden">
+                        <a id="downloadLink" href="#"
+                           class="inline-flex items-center gap-1.5 bg-emerald-600 hover:bg-emerald-500 text-white font-medium px-3.5 py-1.5 rounded-lg transition">
+                            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" />
+                            </svg>
+                            Download Video Hasil
+                        </a>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Kolom Kanan (1/3): Statistik & Log Sesi Ini -->
+            <div class="space-y-6">
+                <!-- Kartu Counter -->
+                <div class="bg-slate-900 border border-slate-800 rounded-2xl p-5 shadow-xl space-y-4">
+                    <h3 class="text-sm font-semibold text-slate-300 uppercase tracking-wider">Statistik Video Ini</h3>
+
+                    <div class="grid grid-cols-3 gap-3 text-center">
+                        <div class="bg-slate-950 border border-slate-800 rounded-xl p-3">
+                            <p class="text-[11px] text-slate-400">Terdeteksi</p>
+                            <p id="statTotal" class="text-2xl font-bold text-white mt-1">0</p>
+                        </div>
+                        <div class="bg-slate-950 border border-slate-800 rounded-xl p-3">
+                            <p class="text-[11px] text-slate-400">Normal</p>
+                            <p id="statNormal" class="text-2xl font-bold text-emerald-400 mt-1">0</p>
+                        </div>
+                        <div class="bg-slate-950 border border-red-900/40 rounded-xl p-3">
+                            <p class="text-[11px] text-red-300">Melanggar</p>
+                            <p id="statPelanggar" class="text-2xl font-bold text-red-500 mt-1">0</p>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Daftar Pelanggar Sesi Video Ini -->
+                <div class="bg-slate-900 border border-slate-800 rounded-2xl p-5 shadow-xl">
+                    <div class="flex items-center justify-between mb-3">
+                        <h3 class="text-sm font-semibold text-slate-300 uppercase tracking-wider">Log Pelanggar Video Ini</h3>
+                        <span class="text-[11px] text-slate-500">Real-time</span>
+                    </div>
+
+                    <div id="logContainer" class="space-y-2.5 max-h-[340px] overflow-y-auto pr-1">
+                        <p id="emptyLog" class="text-xs text-slate-500 text-center py-8">
+                            Menunggu deteksi kendaraan melawan arah...
+                        </p>
+                    </div>
+                </div>
+            </div>
+
+        </div>
+        {% endif %}
+
+    </main>
+
+    <script>
+        const fileInput = document.getElementById('fileInput');
+        const dropZone = document.getElementById('dropZone');
+        const fileInfo = document.getElementById('fileInfo');
+        const fileError = document.getElementById('fileError');
+        const uploadForm = document.getElementById('uploadForm');
+        const submitBtn = document.getElementById('submitBtn');
+        const btnText = document.getElementById('btnText');
+
+        const ekstensiDiizinkan = ['.mp4', '.avi', '.mov', '.mkv'];
+
+        function validasiFile(file) {
+            if (!file) return false;
+            const namaLower = file.name.toLowerCase();
+            const cocok = ekstensiDiizinkan.some(ext => namaLower.endsWith(ext));
+            if (!cocok) {
+                fileError.textContent = 'Format file tidak didukung. Gunakan MP4, AVI, MOV, atau MKV.';
+                fileError.classList.remove('hidden');
+                fileInfo.classList.add('hidden');
+                return false;
+            }
+            fileError.classList.add('hidden');
+            const sizeMB = (file.size / (1024 * 1024)).toFixed(2);
+            fileInfo.textContent = `${file.name} (${sizeMB} MB)`;
+            fileInfo.classList.remove('hidden');
+            return true;
+        }
+
+        if (fileInput) {
+            fileInput.addEventListener('change', () => {
+                if (fileInput.files.length > 0) {
+                    validasiFile(fileInput.files[0]);
+                }
+            });
+
+            dropZone.addEventListener('dragover', (e) => {
+                e.preventDefault();
+                dropZone.classList.add('border-blue-500', 'bg-slate-900');
+            });
+
+            dropZone.addEventListener('dragleave', () => {
+                dropZone.classList.remove('border-blue-500', 'bg-slate-900');
+            });
+
+            dropZone.addEventListener('drop', (e) => {
+                e.preventDefault();
+                dropZone.classList.remove('border-blue-500', 'bg-slate-900');
+                if (e.dataTransfer.files.length > 0) {
+                    const droppedFile = e.dataTransfer.files[0];
+                    if (validasiFile(droppedFile)) {
+                        const dt = new DataTransfer();
+                        dt.items.add(droppedFile);
+                        fileInput.files = dt.files;
+                    }
+                }
+            });
+
+            uploadForm.addEventListener('submit', (e) => {
+                if (!fileInput.files.length || !validasiFile(fileInput.files[0])) {
+                    e.preventDefault();
+                    return;
+                }
+                submitBtn.disabled = true;
+                btnText.textContent = 'Mengunggah & Menyiapkan Model...';
+            });
+        }
+
+        const appBody = document.getElementById('appBody');
+        const isVideoAktif = appBody?.dataset.videoAktif === 'true';
+
+        if (isVideoAktif) {
+            let gagalBeruntun = 0;
+
+            const intervalStatus = setInterval(async () => {
+                try {
+                    const res = await fetch('/api/status', { cache: 'no-store' });
+                    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+                    const data = await res.json();
+                    gagalBeruntun = 0;
+
+                    document.getElementById('statTotal').textContent = data.total_kendaraan ?? 0;
+                    document.getElementById('statNormal').textContent = data.normal ?? 0;
+                    document.getElementById('statPelanggar').textContent = data.lawan_arah ?? 0;
+
+                    const logContainer = document.getElementById('logContainer');
+                    const daftarPelanggar = Array.isArray(data.pelanggar_list) ? data.pelanggar_list : [];
+
+                    if (daftarPelanggar.length > 0) {
+                        logContainer.innerHTML = daftarPelanggar.map(p => `
+                            <div class="flex items-center justify-between bg-red-950/30 border border-red-900/50 rounded-xl px-3.5 py-2.5 text-xs">
+                                <div>
+                                    <span class="font-bold text-red-400">ID #${p.id}</span>
+                                    <span class="text-slate-300 capitalize ml-1.5">${p.kelas}</span>
+                                </div>
+                                <span class="font-mono text-slate-400">${p.waktu}</span>
+                            </div>
+                        `).join('');
+                    }
+
+                    if (data.selesai) {
+                        const dot = document.getElementById('statusDot');
+                        const label = document.getElementById('statusLabel');
+                        dot.classList.remove('animate-pulse', 'bg-emerald-400');
+                        dot.classList.add('bg-blue-400');
+                        label.textContent = 'Selesai Diproses';
+                        label.classList.remove('text-emerald-400');
+                        label.classList.add('text-blue-400');
+
+                        if (data.file_output) {
+                            const dlArea = document.getElementById('downloadArea');
+                            const dlLink = document.getElementById('downloadLink');
+                            dlLink.href = `/download/${encodeURIComponent(data.file_output)}`;
+                            dlArea.classList.remove('hidden');
+                        }
+                        clearInterval(intervalStatus);
+                    }
+                } catch (err) {
+                    gagalBeruntun += 1;
+                    if (gagalBeruntun >= 10) {
+                        clearInterval(intervalStatus);
+                    }
+                }
+            }, 800);
+        }
+    </script>
+</body>
+</html>
